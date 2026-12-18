@@ -276,6 +276,8 @@ A typing indicator is used to let the user know your live agents are typing. The
 
 When a Live Chat conversation starts in [step one](livechat/handover?id=step-one), Botcopy sends the history of the conversation for that user in order to provide context to the Live Agent. This data is sent to your custom endpoint as an array of objects at `messageHistory` property of the payload.
 
+You can also read a conversation's history at any time through the API: see [Retrieve message history](livechat/handover?id=retrieve-message-history).
+
 Below is how we represent these different types of messages.
 
 ### Dialogflow
@@ -368,6 +370,65 @@ Below is how we represent these different types of messages.
   "createdAt": string, // The creation date and time of the object in ISO 8601 format.
 },
 ```
+
+### Retrieve message history
+
+Read the stored history of a conversation at any time with a `GET` request. Botcopy keeps message history for **31 days**: this endpoint returns only messages from the last 31 days, and nothing older.
+
+```
+GET https://api.botcopy.com/message-history?accessToken=API_KEY&botId=BOT_ID&sessionId=SESSION_ID&from=2026-12-01&to=2026-12-07
+```
+
+| Parameter     | Required | Description                                                                                                                 |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `accessToken` | Yes      | The `API Key` generated on the Portal's Integrations page.                                                                  |
+| `botId`       | Yes      | The Botcopy bot ID.                                                                                                         |
+| `sessionId`   | Yes      | The session to read, as sent in `sessionId` in [step one](livechat/handover?id=step-one).                                   |
+| `from`        | No       | The earliest message to return. Defaults to 31 days before `to`. A value older than 31 days ago is moved up to 31 days ago. |
+| `to`          | No       | The latest message to return. Defaults to now.                                                                              |
+
+`from` and `to` take an ISO 8601 date or date-time:
+
+- A date, such as `2026-12-01`, is read in UTC. As `from`, it starts at 00:00 UTC that day; as `to`, it includes the whole of that day, up to 23:59:59.999 UTC.
+- A date-time must include `Z` or a UTC offset, such as `2026-12-01T10:00:00Z` or `2026-12-01T10:00:00-05:00`. Seconds and fractions of a second are optional.
+
+Both ends of the window are inclusive. The response's `from` and `to` show the window used, after any defaults and the 31-day limit.
+
+**Response**
+
+```json5
+{
+  "botId": string,
+  "sessionId": string,
+  "from": string, // start of the window used, in ISO 8601 format
+  "to": string, // end of the window used, in ISO 8601 format
+  "messageHistory": [
+    {
+      "id": string, // id of the messageHistory item
+      "direction": "in" | "out",
+      "botId": string,
+      "botPlatform": "dialogflowES" | "dialogFlowCX",
+      "userId": string,
+      "sessionId": string,
+      "payload": object, // as described for each type of message above
+      "createdAt": string, // ISO 8601
+      "updatedAt": string // ISO 8601
+    }
+  ]
+}
+```
+
+Messages are returned oldest first.
+
+**Errors**
+
+| Status | When                                                                                                                          |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| 400    | A parameter is missing, `from` or `to` is not in a format above, `from` is later than `to`, or `to` is more than 31 days ago. |
+| 401    | `accessToken` does not match an `API Key`.                                                                                    |
+| 404    | The bot does not belong to the organization of the `API Key`.                                                                 |
+
+Each item's `payload` follows the formats above; the API names the id field `id` rather than `_id`.
 
 ## Remarks
 
